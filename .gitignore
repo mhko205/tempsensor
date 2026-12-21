@@ -1,0 +1,9 @@
+build/
+.vscode/*
+!.vscode/extensions.json
+*.uf2
+*.elf
+*.bin
+*.hex
+*.map
+*.dis

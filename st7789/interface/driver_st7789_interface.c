@@ -17,7 +17,7 @@
 
 uint8_t st7789_interface_spi_init(void)
 {
-    spi_init(SPI_PORT, 20 * 1000 * 1000);
+    spi_init(SPI_PORT, 4 * 1000 * 1000);
 
     gpio_set_function(PIN_SCK, GPIO_FUNC_SPI);
     gpio_set_function(PIN_MOSI, GPIO_FUNC_SPI);

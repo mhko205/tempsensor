@@ -178,6 +178,7 @@ bool dht22_read(float *temperature, float *humidity)
 int main()
 {
     stdio_init_all();
+    sleep_ms(200);
 
     backlight_init();
     backlight_set(DISPLAY_BRIGHTNESS);
@@ -208,46 +209,64 @@ int main()
     sleep_ms(2000);
 
 
+  static char prev_temperature_text[32] = "";
+    static char prev_humidity_text[32] = "";
+
     while (true)
     {
         float temperature;
         float humidity;
-
-
-        printf("\nReading DHT22...\n");
-
 
         if (dht22_read(&temperature, &humidity))
         {
             char temperature_text[32];
             char humidity_text[32];
 
-            printf("Temperature: %.1f C\n", temperature);
-            printf("Humidity: %.1f %%\n", humidity);
-
             snprintf(temperature_text, sizeof(temperature_text), DISPLAY_TEMPERATURE_FORMAT, temperature);
             snprintf(humidity_text, sizeof(humidity_text), DISPLAY_HUMIDITY_FORMAT, humidity);
 
-            if (st7789_basic_rect(SENSOR_VALUE_X, SENSOR_TEMP_Y - 2, ST7789_BASIC_DEFAULT_COLUMN - 1, SENSOR_TEMP_Y + DISPLAY_FONT_HEIGHT + 1, COLOR_BLACK) == 0 &&
-                st7789_basic_rect(SENSOR_VALUE_X, SENSOR_HUMIDITY_Y - 2, ST7789_BASIC_DEFAULT_COLUMN - 1, SENSOR_HUMIDITY_Y + DISPLAY_FONT_HEIGHT + 1, COLOR_BLACK) == 0)
+            // Only redraw temperature if it changed
+            if (strcmp(temperature_text, prev_temperature_text) != 0)
             {
-                st7789_basic_string_style(SENSOR_VALUE_X, SENSOR_TEMP_Y, temperature_text, (uint16_t)strlen(temperature_text), DISPLAY_TEXT_COLOR, DISPLAY_FONT, DISPLAY_CHARACTER_SPACING, DISPLAY_FONT_THICKNESS);
-                st7789_basic_string_style(SENSOR_VALUE_X, SENSOR_HUMIDITY_Y, humidity_text, (uint16_t)strlen(humidity_text), DISPLAY_TEXT_COLOR, DISPLAY_FONT, DISPLAY_CHARACTER_SPACING, DISPLAY_FONT_THICKNESS);
+                if (st7789_basic_rect(SENSOR_VALUE_X, SENSOR_TEMP_Y - 2, DISPLAY_COLUMN - 1, SENSOR_TEMP_Y + DISPLAY_FONT_HEIGHT + 1, COLOR_BLACK) == 0)
+                {
+                    st7789_basic_string_style(SENSOR_VALUE_X, SENSOR_TEMP_Y, temperature_text, (uint16_t)strlen(temperature_text), DISPLAY_TEXT_COLOR, DISPLAY_FONT, DISPLAY_CHARACTER_SPACING, DISPLAY_FONT_THICKNESS);
+                    strcpy(prev_temperature_text, temperature_text);
+                }
             }
+
+            // Only redraw humidity if it changed
+            if (strcmp(humidity_text, prev_humidity_text) != 0)
+            {
+                if (st7789_basic_rect(SENSOR_VALUE_X, SENSOR_HUMIDITY_Y - 2, DISPLAY_COLUMN - 1, SENSOR_HUMIDITY_Y + DISPLAY_FONT_HEIGHT + 1, COLOR_BLACK) == 0)
+                {
+                    st7789_basic_string_style(SENSOR_VALUE_X, SENSOR_HUMIDITY_Y, humidity_text, (uint16_t)strlen(humidity_text), DISPLAY_TEXT_COLOR, DISPLAY_FONT, DISPLAY_CHARACTER_SPACING, DISPLAY_FONT_THICKNESS);
+                    strcpy(prev_humidity_text, humidity_text);
+                }
+            }
+
+            // Machine-readable JSON output for your Python script
+            printf("{\"temp\": %.1f, \"humidity\": %.1f, \"status\": \"ok\"}\n", temperature, humidity);
         }
         else
         {
-            printf("DHT22 read failed.\n");
+            // Only redraw error text if it wasn't already showing an error
+            if (strcmp(prev_temperature_text, DISPLAY_TEMPERATURE_ERROR) != 0 ||
+                strcmp(prev_humidity_text, DISPLAY_HUMIDITY_ERROR) != 0)
+            {
+                st7789_basic_rect(SENSOR_VALUE_X, SENSOR_TEMP_Y - 2, DISPLAY_COLUMN - 1, SENSOR_TEMP_Y + DISPLAY_FONT_HEIGHT + 1, COLOR_BLACK);
+                st7789_basic_rect(SENSOR_VALUE_X, SENSOR_HUMIDITY_Y - 2, DISPLAY_COLUMN - 1, SENSOR_HUMIDITY_Y + DISPLAY_FONT_HEIGHT + 1, COLOR_BLACK);
+                st7789_basic_string_style(SENSOR_VALUE_X, SENSOR_TEMP_Y, DISPLAY_TEMPERATURE_ERROR, (uint16_t)strlen(DISPLAY_TEMPERATURE_ERROR), DISPLAY_TEXT_COLOR, DISPLAY_FONT, DISPLAY_CHARACTER_SPACING, DISPLAY_FONT_THICKNESS);
+                st7789_basic_string_style(SENSOR_VALUE_X, SENSOR_HUMIDITY_Y, DISPLAY_HUMIDITY_ERROR, (uint16_t)strlen(DISPLAY_HUMIDITY_ERROR), DISPLAY_TEXT_COLOR, DISPLAY_FONT, DISPLAY_CHARACTER_SPACING, DISPLAY_FONT_THICKNESS);
 
-            st7789_basic_rect(SENSOR_VALUE_X, SENSOR_TEMP_Y - 2, ST7789_BASIC_DEFAULT_COLUMN - 1, SENSOR_TEMP_Y + DISPLAY_FONT_HEIGHT + 1, COLOR_BLACK);
-            st7789_basic_rect(SENSOR_VALUE_X, SENSOR_HUMIDITY_Y - 2, ST7789_BASIC_DEFAULT_COLUMN - 1, SENSOR_HUMIDITY_Y + DISPLAY_FONT_HEIGHT + 1, COLOR_BLACK);
-            st7789_basic_string_style(SENSOR_VALUE_X, SENSOR_TEMP_Y, DISPLAY_TEMPERATURE_ERROR, (uint16_t)strlen(DISPLAY_TEMPERATURE_ERROR), DISPLAY_TEXT_COLOR, DISPLAY_FONT, DISPLAY_CHARACTER_SPACING, DISPLAY_FONT_THICKNESS);
-            st7789_basic_string_style(SENSOR_VALUE_X, SENSOR_HUMIDITY_Y, DISPLAY_HUMIDITY_ERROR, (uint16_t)strlen(DISPLAY_HUMIDITY_ERROR), DISPLAY_TEXT_COLOR, DISPLAY_FONT, DISPLAY_CHARACTER_SPACING, DISPLAY_FONT_THICKNESS);
+                strcpy(prev_temperature_text, DISPLAY_TEMPERATURE_ERROR);
+                strcpy(prev_humidity_text, DISPLAY_HUMIDITY_ERROR);
+            }
+
+            printf("{\"temp\": null, \"humidity\": null, \"status\": \"error\"}\n");
         }
 
-
-        // DHT22 should not be read more frequently than about once
-        // every 2 seconds
+        // DHT22 should not be read more frequently than about once every 2 seconds
         sleep_ms(2000);
     }
 }
